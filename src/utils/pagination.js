@@ -3,8 +3,8 @@ function parsePagination(query = {}) {
   const DEFAULT_PER_PAGE = 10;
   const MAX_PER_PAGE = 100;
 
-  let page = parseInt(query.page, 10);
-  let perPage = parseInt(query.per_page || query.perPage || query.limit, 10);
+  let page = Number(query.page);
+  let perPage = Number(query.per_page ?? query.perPage ?? query.limit);
 
   if (Number.isNaN(page) || page < 1) page = DEFAULT_PAGE;
   if (Number.isNaN(perPage) || perPage < 1) perPage = DEFAULT_PER_PAGE;

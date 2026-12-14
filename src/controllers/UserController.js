@@ -22,7 +22,7 @@ class UserController {
   });
 
   update = asyncHandler(async (req, res) => {
-    const user = await UserService.update(req.params.id, req.body);
+    const user = await UserService.update(req.params.id, req.body, req.user.id);
     ok(res, { user });
   });
 

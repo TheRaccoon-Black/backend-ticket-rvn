@@ -2,6 +2,7 @@ const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/UserController');
 const { authenticate, authorize, validate } = require('../middleware');
+const { upload, fileToUrl } = require('../middleware/upload');
 const { ApiError } = require('../utils');
 
 const router = express.Router();
@@ -22,7 +23,7 @@ const createSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(72),
   role: roleEnum.optional(),
-  avatar: z.string().url().optional(),
+  avatar: z.string().optional(),
 });
 
 const updateSchema = z
@@ -32,7 +33,7 @@ const updateSchema = z
     password: z.string().min(8).max(72).optional(),
     role: roleEnum.optional(),
     status: statusEnum.optional(),
-    avatar: z.string().url().optional().nullable(),
+    avatar: z.string().optional().nullable(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',
@@ -48,10 +49,23 @@ router.get(
 );
 
 // Create user — admin only
+// Accepts multipart/form-data (with avatar file) or JSON
 router.post(
   '/',
   authenticate,
   authorize('ADMIN'),
+  (req, res, next) => {
+    if (req.is('multipart/form-data')) {
+      upload.single('avatar')(req, res, (err) => {
+        if (err) return next(err);
+        const avatarUrl = fileToUrl(req);
+        if (avatarUrl) req.body.avatar = avatarUrl;
+        next();
+      });
+    } else {
+      next();
+    }
+  },
   validate(createSchema),
   controller.create
 );
@@ -74,12 +88,23 @@ router.get(
 router.patch(
   '/:id',
   authenticate,
+  (req, res, next) => {
+    if (req.is('multipart/form-data')) {
+      upload.single('avatar')(req, res, (err) => {
+        if (err) return next(err);
+        const avatarUrl = fileToUrl(req);
+        if (avatarUrl) req.body.avatar = avatarUrl;
+        next();
+      });
+    } else {
+      next();
+    }
+  },
   validate(updateSchema),
   async (req, res, next) => {
     if (req.user.role !== 'ADMIN' && req.user.id !== Number(req.params.id)) {
       return next(ApiError.forbidden('Cannot update another user'));
     }
-    // non-admin can only update their own fields
     if (req.user.role !== 'ADMIN') {
       const forbidden = ['role', 'status'];
       for (const key of forbidden) {

@@ -9,15 +9,12 @@ class UserService {
     if (filters.status) where.status = filters.status;
     if (filters.search) {
       where.OR = [
-        { name: { contains: filters.search, mode: 'insensitive' } },
-        { email: { contains: filters.search, mode: 'insensitive' } },
+        { name: { contains: filters.search } },
+        { email: { contains: filters.search } },
       ];
     }
 
-    const { page, perPage, offset } = parsePagination({
-      page: filters.page,
-      per_page: filters.per_page,
-    });
+    const { page, perPage, offset } = parsePagination(pagination);
 
     const [users, total] = await Promise.all([
       User.findAll({ where, skip: offset, take: perPage }),
@@ -47,14 +44,25 @@ class UserService {
       password: hashed,
       role: data.role || 'USER',
       status: 'ACTIVE',
+      avatar: data.avatar || null,
     });
 
     return user;
   }
 
-  async update(id, data) {
+  async update(id, data, operatorId = null) {
     const user = await User.findById(id);
     if (!user) throw ApiError.notFound('User not found');
+
+    // Prevent admin from demoting or deactivating their own account
+    if (operatorId && Number(operatorId) === user.id && user.role === 'ADMIN') {
+      if (data.role !== undefined && data.role !== 'ADMIN') {
+        throw ApiError.badRequest('Admin cannot demote their own account');
+      }
+      if (data.status !== undefined && data.status === 'DEACTIVATED') {
+        throw ApiError.badRequest('Admin cannot deactivate their own account');
+      }
+    }
 
     const updateData = {};
     if (data.name !== undefined) updateData.name = data.name;
@@ -71,19 +79,8 @@ class UserService {
       updateData.password = await bcrypt.hash(data.password, 10);
     }
     if (data.avatar !== undefined) updateData.avatar = data.avatar;
-
     if (data.role !== undefined) updateData.role = data.role;
     if (data.status !== undefined) updateData.status = data.status;
-
-    if (user.email === data.email && user.role === data.role) {
-      // prevent admin from demoting/deactivating themselves
-      if (data.role !== undefined && user.role === 'ADMIN' && data.role !== 'ADMIN') {
-        throw ApiError.badRequest('Admin cannot change their own role');
-      }
-      if (data.status !== undefined && user.role === 'ADMIN' && data.status === 'DEACTIVATED') {
-        throw ApiError.badRequest('Admin cannot deactivate their own account');
-      }
-    }
 
     return User.update(id, updateData);
   }

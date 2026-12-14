@@ -24,8 +24,8 @@ class EventService {
 
     if (filters.search) {
       where.OR = [
-        { title: { contains: filters.search, mode: 'insensitive' } },
-        { venue: { contains: filters.search, mode: 'insensitive' } },
+        { title: { contains: filters.search } },
+        { venue: { contains: filters.search } },
       ];
     }
 

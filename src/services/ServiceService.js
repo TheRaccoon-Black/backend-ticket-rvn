@@ -7,7 +7,7 @@ class ServiceService {
   async list(filters = {}, pagination = {}) {
     const where = {};
     if (filters.search) {
-      where.name = { contains: filters.search, mode: 'insensitive' };
+      where.name = { contains: filters.search };
     }
 
     const { page, perPage, offset } = parsePagination({
