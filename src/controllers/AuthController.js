@@ -20,6 +20,11 @@ class AuthController {
   me = asyncHandler(async (req, res) => {
     ok(res, { user: req.user });
   });
+
+  logout = asyncHandler(async (req, res) => {
+    const result = await AuthService.logout(req.body.refreshToken);
+    ok(res, result);
+  });
 }
 
 module.exports = new AuthController();

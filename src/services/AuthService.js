@@ -4,6 +4,17 @@ const User = require('../models/User');
 const config = require('../config');
 const { ApiError } = require('../utils');
 
+const revokedTokens = new Map();
+const REVOCATION_TTL = 30 * 24 * 60 * 60 * 1000;
+
+function cleanupRevoked() {
+  const now = Date.now();
+  for (const [key, expires] of revokedTokens) {
+    if (expires <= now) revokedTokens.delete(key);
+  }
+}
+setInterval(cleanupRevoked, 60 * 60 * 1000).unref();
+
 class AuthService {
   async register({ name, email, password }) {
     const existing = await User.findByEmail(email);
@@ -66,6 +77,11 @@ class AuthService {
   }
 
   async refreshToken(refreshToken) {
+    if (revokedTokens.has(refreshToken)) {
+      // token revoked
+      throw ApiError.unauthorized('Refresh token has been revoked');
+    }
+
     let payload;
     try {
       payload = jwt.verify(refreshToken, config.jwt.secret);
@@ -104,6 +120,19 @@ class AuthService {
       config.jwt.secret,
       { expiresIn: '30d' }
     );
+  }
+
+  async logout(refreshToken) {
+    try {
+      jwt.verify(refreshToken, config.jwt.secret);
+    } catch {
+      throw ApiError.unauthorized('Invalid or expired refresh token');
+    }
+
+    const expires = Date.now() + REVOCATION_TTL;
+    revokedTokens.set(refreshToken, expires);
+
+    return { loggedOut: true };
   }
 
   sanitize(user) {
