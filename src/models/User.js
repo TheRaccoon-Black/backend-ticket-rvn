@@ -34,6 +34,20 @@ class User {
       select: publicFields,
     });
   }
+
+  static async findAll({ where = {}, skip = 0, take = 10 } = {}) {
+    return prisma.user.findMany({
+      where,
+      select: publicFields,
+      skip,
+      take,
+      orderBy: { id: 'desc' },
+    });
+  }
+
+  static async count({ where = {} } = {}) {
+    return prisma.user.count({ where });
+  }
 }
 
 module.exports = User;

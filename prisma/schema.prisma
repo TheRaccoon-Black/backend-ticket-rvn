@@ -7,6 +7,8 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// ---- Enums ----
+
 enum UserRole {
   USER
   ADMIN
@@ -16,6 +18,24 @@ enum UserStatus {
   ACTIVE
   DEACTIVATED
 }
+
+enum EventStatus {
+  DRAFT
+  UPCOMING
+  ONGOING
+  PAST
+  CANCELLED
+}
+
+enum FaqCategory {
+  TICKETING
+  EVENTS
+  ACCOUNTS
+  PAYMENT
+  GENERAL
+}
+
+// ---- Models ----
 
 model User {
   id        Int        @id @default(autoincrement())
@@ -29,4 +49,97 @@ model User {
   updatedAt DateTime   @updatedAt @map("updated_at")
 
   @@map("users")
+}
+
+model Service {
+  id          Int       @id @default(autoincrement())
+  name        String    @map("name")
+  slug        String    @unique @map("slug")
+  description String?   @map("description")
+  icon        String?   @map("icon")
+  events      Event[]
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("services")
+}
+
+model Event {
+  id          Int         @id @default(autoincrement())
+  title       String      @map("title")
+  slug        String      @unique @map("slug")
+  description String      @map("description")
+  coverImage  String?     @map("cover_image")
+  venue       String      @map("venue")
+  eventDate   DateTime    @map("event_date")
+  ticketPrice Int?        @map("ticket_price")
+  status      EventStatus @default(DRAFT) @map("status")
+  isFeatured  Boolean     @default(false) @map("is_featured")
+  serviceId   Int?        @map("service_id")
+  service     Service?    @relation(fields: [serviceId], references: [id])
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@map("events")
+}
+
+model Company {
+  id          Int       @id @default(autoincrement())
+  name        String    @map("name")
+  tagline     String?   @map("tagline")
+  about       String?   @map("about")
+  logo        String?   @map("logo")
+  address     String?   @map("address")
+  phone       String?   @map("phone")
+  email       String?   @map("email")
+  website     String?   @map("website")
+  socialLinks String?   @map("social_links")
+  mission     String?   @map("mission")
+  vision      String?   @map("vision")
+  services    String?   @map("services")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("companies")
+}
+
+model Testimonial {
+  id         Int      @id @default(autoincrement())
+  name       String   @map("name")
+  role       String?  @map("role")
+  content    String   @map("content")
+  avatar     String?  @map("avatar")
+  rating     Int      @default(5) @map("rating")
+  isFeatured Boolean  @default(false) @map("is_featured")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("testimonials")
+}
+
+model Faq {
+  id        Int         @id @default(autoincrement())
+  question  String      @map("question")
+  answer    String      @map("answer")
+  category  FaqCategory @default(GENERAL) @map("category")
+  sortOrder Int         @default(0) @map("sort_order")
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@map("faqs")
+}
+
+model ContactMessage {
+  id       Int      @id @default(autoincrement())
+  name     String   @map("name")
+  email    String   @map("email")
+  phone    String?  @map("phone")
+  subject  String?  @map("subject")
+  message  String   @map("message")
+  isRead   Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("contact_messages")
 }
