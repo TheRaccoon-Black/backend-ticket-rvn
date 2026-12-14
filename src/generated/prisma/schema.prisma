@@ -1,0 +1,33 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+model User {
+  id        Int        @id @default(autoincrement())
+  name      String     @map("name")
+  email     String     @unique @map("email")
+  password  String     @map("password")
+  role      UserRole   @default(USER) @map("role")
+  status    UserStatus @default(ACTIVE) @map("status")
+  avatar    String?    @map("avatar")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@map("users")
+}

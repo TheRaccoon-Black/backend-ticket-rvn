@@ -1,10 +1,11 @@
 const app = require('./app');
 const config = require('./config');
 const logger = require('./utils/logger');
-const { pool } = require('./config/database');
+const { prisma, connect, disconnect } = require('./config/database');
 
 const server = app.listen(config.port, () => {
   logger.info(`Server running on port ${config.port} [${config.env}]`);
+  connect();
 });
 
 process.on('unhandledRejection', (err) => {
@@ -19,8 +20,8 @@ process.on('uncaughtException', (err) => {
 async function shutdown(signal) {
   logger.warn(`${signal} received, shutting down gracefully...`);
   server.close(async () => {
-    await pool.end();
-    logger.info('Server closed, DB pool ended.');
+    await disconnect();
+    logger.info('Server closed, Prisma disconnected.');
     process.exit(0);
   });
 }

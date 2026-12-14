@@ -1,6 +1,5 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { v4: uuidv4 } = require('uuid');
 const User = require('../models/User');
 const config = require('../config');
 const { ApiError } = require('../utils');
@@ -17,8 +16,6 @@ class AuthService {
       name,
       email,
       password: hashed,
-      role: 'user',
-      status: 'active',
     });
 
     return user;
@@ -30,7 +27,7 @@ class AuthService {
       throw ApiError.unauthorized('Invalid credentials');
     }
 
-    if (user.status !== 'active') {
+    if (user.status !== 'ACTIVE') {
       throw ApiError.forbidden('Account is deactivated');
     }
 
@@ -39,64 +36,63 @@ class AuthService {
       throw ApiError.unauthorized('Invalid credentials');
     }
 
-    const token = this.generateToken(user);
-    const refreshToken = this.generateRefreshToken(user);
-
     return {
       user: this.sanitize(user),
-      token,
-      refreshToken,
+      token: this.generateToken(user),
+      refreshToken: this.generateRefreshToken(user),
     };
   }
 
   async verify(token) {
+    let payload;
     try {
-      const decoded = jwt.verify(token, config.jwt.secret);
-      const user = await User.findById(decoded.id);
-      if (!user) throw ApiError.unauthorized('User no longer exists');
-      if (user.status !== 'active') throw ApiError.forbidden('Account is deactivated');
-
-      return user;
+      payload = jwt.verify(token, config.jwt.secret);
     } catch (err) {
       if (err.name === 'TokenExpiredError') {
         throw ApiError.unauthorized('Token expired');
       }
-      if (err.name === 'JsonWebTokenError') {
-        throw ApiError.unauthorized('Invalid token');
-      }
-      throw err;
+      throw ApiError.unauthorized('Invalid token');
     }
+
+    if (payload.type !== 'access') {
+      throw ApiError.unauthorized('Invalid token');
+    }
+
+    const user = await User.findById(payload.id);
+    if (!user) throw ApiError.unauthorized('User no longer exists');
+    if (user.status !== 'ACTIVE') throw ApiError.forbidden('Account is deactivated');
+
+    return user;
   }
 
   async refreshToken(refreshToken) {
+    let payload;
     try {
-      const decoded = jwt.verify(refreshToken, config.jwt.secret);
-      const user = await User.findById(decoded.id);
-      if (!user) throw ApiError.unauthorized('User no longer exists');
-      if (user.status !== 'active') throw ApiError.forbidden('Account is deactivated');
-
-      const token = this.generateToken(user);
-      const newRefreshToken = this.generateRefreshToken(user);
-      return { token, refreshToken: newRefreshToken };
+      payload = jwt.verify(refreshToken, config.jwt.secret);
     } catch (err) {
       if (err.name === 'TokenExpiredError') {
         throw ApiError.unauthorized('Refresh token expired');
       }
-      if (err.name === 'JsonWebTokenError') {
-        throw ApiError.unauthorized('Invalid refresh token');
-      }
-      throw err;
+      throw ApiError.unauthorized('Invalid refresh token');
     }
+
+    if (payload.type !== 'refresh') {
+      throw ApiError.unauthorized('Invalid refresh token');
+    }
+
+    const user = await User.findById(payload.id);
+    if (!user) throw ApiError.unauthorized('User no longer exists');
+    if (user.status !== 'ACTIVE') throw ApiError.forbidden('Account is deactivated');
+
+    return {
+      token: this.generateToken(user),
+      refreshToken: this.generateRefreshToken(user),
+    };
   }
 
   generateToken(user) {
     return jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        type: 'access',
-      },
+      { id: user.id, email: user.email, role: user.role, type: 'access' },
       config.jwt.secret,
       { expiresIn: config.jwt.expiresIn }
     );
@@ -104,11 +100,7 @@ class AuthService {
 
   generateRefreshToken(user) {
     return jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        type: 'refresh',
-      },
+      { id: user.id, email: user.email, type: 'refresh' },
       config.jwt.secret,
       { expiresIn: '30d' }
     );

@@ -1,16 +1,17 @@
-const mysql = require('mysql2/promise');
-const config = require('./index');
+const { PrismaClient } = require('../generated/prisma');
 
-const pool = mysql.createPool(config.db);
-
-pool.getConnection().then(() => {
-  console.log('[DB] MySQL pool connection ready');
-}).catch((err) => {
-  console.error('[DB] MySQL connection failed:', err.message);
+const prisma = new PrismaClient({
+  log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
 });
 
-module.exports = {
-  pool,
-  query: (sql, params = []) => pool.query(sql, params),
-  execute: (sql, params = []) => pool.execute(sql, params),
-};
+async function connect() {
+  await prisma.$connect();
+  console.log('[DB] Prisma connected');
+}
+
+async function disconnect() {
+  await prisma.$disconnect();
+  console.log('[DB] Prisma disconnected');
+}
+
+module.exports = { prisma, connect, disconnect };
