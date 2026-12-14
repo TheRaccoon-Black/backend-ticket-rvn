@@ -21,10 +21,15 @@ $NODE src/server.js                              # production
 $NODE node_modules/nodemon/bin/nodemon.js src/server.js  # dev (auto-reload)
 
 # Prisma
-node_modules/.bin/prisma generate       # regenerate client after schema changes
+node_modules/.bin/prisma generate       # regenerate client (to node_modules)
 node_modules/.bin/prisma migrate dev    # dev migration (creates + applies)
 node_modules/.bin/prisma migrate deploy # production migration (applies only)
 node_modules/.bin/prisma studio         # DB browser
+
+# IMPORTANT: run `prisma generate` after:
+#   - first `npm install`
+#   - any `schema.prisma` change
+#   - CI builds
 
 # Install dependencies
 /c/laragon/bin/nodejs/nodejs/node_modules/npm/bin/npm-cli.js install
@@ -38,11 +43,9 @@ node_modules/.bin/prisma studio         # DB browser
 src/
 ├── app.js           # Express app setup (middleware, routes, error handler)
 ├── server.js        # Entry point, Prisma connect, graceful shutdown
-├── prisma/
-│   └── schema.prisma # Prisma schema (single source of truth for DB)
 ├── config/
 │   ├── index.js     # Environment config (dotenv + all settings)
-│   └── database.js  # PrismaClient singleton (prisma, connect, disconnect)
+│   └── database.js  # PrismaClient singleton (prisma, connect, disconnect) — import from '@prisma/client'
 ├── models/
 │   └── User.js      # Domain queries via Prisma (findByEmail, findById, create, update)
 ├── services/
@@ -69,6 +72,7 @@ src/
 prisma/
 ├── schema.prisma    # Models, enums, datasource
 └── migrations/      # Auto-generated SQL migrations
+# Prisma Client generated to: node_modules/.prisma/client (default, not committed)
 ```
 
 **Request flow:**
