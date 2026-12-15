@@ -84,20 +84,19 @@ model Event {
 }
 
 model Company {
-  id          Int       @id @default(autoincrement())
-  name        String    @map("name")
-  tagline     String?   @map("tagline")
-  about       String?   @map("about")
-  logo        String?   @map("logo")
-  address     String?   @map("address")
-  phone       String?   @map("phone")
-  email       String?   @map("email")
-  website     String?   @map("website")
-  socialLinks String?   @map("social_links")
-  mission     String?   @map("mission")
-  vision      String?   @map("vision")
-  services    String?   @map("services")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  id        Int       @id @default(autoincrement())
+  name      String    @map("name")
+  tagline   String?   @map("tagline")
+  about     String?   @map("about")
+  logo      String?   @map("logo")
+  address   String?   @map("address")
+  phone     String?   @map("phone")
+  email     String?   @map("email")
+  website   String?   @map("website")
+  socialLinks String? @map("social_links")
+  mission   String?   @map("mission")
+  vision    String?   @map("vision")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@map("companies")
 }

@@ -1,6 +1,6 @@
 const Service = require('../models/Service');
-const { ApiError, parsePagination, paginateMeta, slugify } = require('../utils');
-const { uniqueSlug } = require('../utils/slugify');
+const { ApiError, parsePagination, paginateMeta } = require('../utils');
+const { uniqueSlug, slugify } = require('../utils/slugify');
 const { prisma } = require('../config/database');
 
 class ServiceService {

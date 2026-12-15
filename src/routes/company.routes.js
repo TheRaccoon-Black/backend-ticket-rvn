@@ -17,7 +17,6 @@ const companyBody = z.object({
   socialLinks: z.record(z.string()).optional().nullable(),
   mission: z.string().optional().nullable(),
   vision: z.string().optional().nullable(),
-  services: z.array(z.string().min(1)).optional().nullable(),
 });
 
 // Public: get company profile

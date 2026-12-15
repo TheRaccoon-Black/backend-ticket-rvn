@@ -2,31 +2,59 @@ const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/EventController');
 const { authenticate, authorize, validate } = require('../middleware');
+const { upload, fileToUrl } = require('../middleware/upload');
 
 const router = express.Router();
 
 const eventStatus = z.enum(['DRAFT', 'UPCOMING', 'ONGOING', 'PAST', 'CANCELLED']);
 
+// Multipart form-data sends field values as strings, so numeric/boolean
+// fields are coerced to keep both JSON and file-upload requests valid.
 const eventBody = z.object({
   title: z.string().min(2).max(200),
   slug: z.string().min(2).max(220).optional(),
   description: z.string().min(1),
-  coverImage: z.string().url().optional().nullable(),
+  coverImage: z.string().min(1).optional().nullable(),
   venue: z.string().min(1),
   eventDate: z.string().datetime(),
-  ticketPrice: z.number().int().nonnegative().optional().nullable(),
+  ticketPrice: z.coerce.number().int().nonnegative().optional().nullable(),
   status: eventStatus.optional(),
-  isFeatured: z.boolean().optional(),
-  serviceId: z.number().int().positive().optional().nullable(),
+  isFeatured: z.preprocess(
+    (val) =>
+      val === 'true' || val === true
+        ? true
+        : val === 'false' || val === false
+          ? false
+          : val,
+    z.boolean().optional()
+  ),
+  serviceId: z.preprocess(
+    (val) =>
+      typeof val === 'string' && val.trim() === ''
+        ? null
+        : val,
+    z.coerce.number().int().positive().optional().nullable()
+  ),
 });
 
 // Public: list events (hides DRAFT)
 router.get('/', controller.list);
 
-// Public: get event by slug
-router.get('/:slug', controller.getBySlug);
+// Parse coverImage file upload into req.body.coverImage (URL)
+const parseCoverImage = (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    upload.single('coverImage')(req, res, (err) => {
+      if (err) return next(err);
+      const url = fileToUrl(req);
+      if (url) req.body.coverImage = url;
+      next();
+    });
+  } else {
+    next();
+  }
+};
 
-// Admin: full CRUD
+// Admin: full CRUD (must be defined before '/:slug' so they aren't swallowed)
 router.get(
   '/admin',
   authenticate,
@@ -38,6 +66,7 @@ router.post(
   '/admin',
   authenticate,
   authorize('ADMIN'),
+  parseCoverImage,
   validate(eventBody),
   controller.adminCreate
 );
@@ -53,6 +82,7 @@ router.patch(
   '/admin/:id',
   authenticate,
   authorize('ADMIN'),
+  parseCoverImage,
   validate(eventBody.partial()),
   controller.adminUpdate
 );
@@ -63,5 +93,8 @@ router.delete(
   authorize('ADMIN'),
   controller.adminDelete
 );
+
+// Public: get event by slug (last, so 'admin' isn't captured as a slug)
+router.get('/:slug', controller.getBySlug);
 
 module.exports = router;
