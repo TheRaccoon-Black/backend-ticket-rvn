@@ -11,7 +11,7 @@ const faqBody = z.object({
   question: z.string().min(1),
   answer: z.string().min(1),
   category: faqCategory.optional(),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.coerce.number().int().optional(),
 });
 
 // Public: list all

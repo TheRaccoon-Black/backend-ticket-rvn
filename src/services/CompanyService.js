@@ -4,14 +4,8 @@ const { ApiError } = require('../utils');
 class CompanyService {
   async get() {
     const company = await Company.get();
-    if (!company) throw ApiError.notFound('Company profile not found');
+    if (!company) throw ApiError.notFound('Company profile not found. Run `npm run seed` to create it.');
     return company;
-  }
-
-  async create(data) {
-    const existing = await Company.get();
-    if (existing) throw ApiError.conflict('Company profile already exists');
-    return Company.create(data);
   }
 
   async update(data) {

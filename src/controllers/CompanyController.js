@@ -12,11 +12,6 @@ class CompanyController {
     ok(res, { company });
   });
 
-  adminCreate = asyncHandler(async (req, res) => {
-    const company = await CompanyService.create(req.body);
-    ok(res, { company }, 201);
-  });
-
   adminUpdate = asyncHandler(async (req, res) => {
     const company = await CompanyService.update(req.body);
     ok(res, { company });

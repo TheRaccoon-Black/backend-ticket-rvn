@@ -50,19 +50,6 @@ class Company {
     return shape(company, services);
   }
 
-  static async create(data) {
-    const { services: _ignored, ...rest } = data;
-    const created = await prisma.company.create({
-      data: {
-        ...rest,
-        socialLinks: rest.socialLinks ? JSON.stringify(rest.socialLinks) : null,
-      },
-      select: publicFields,
-    });
-    const services = await fetchAllServices();
-    return shape(created, services);
-  }
-
   static async update(data) {
     const existing = await prisma.company.findFirst();
     if (!existing) throw new Error('Company not found');

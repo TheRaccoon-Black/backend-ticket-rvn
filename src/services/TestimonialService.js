@@ -4,8 +4,16 @@ const { ApiError, parsePagination, paginateMeta } = require('../utils');
 class TestimonialService {
   async list(filters = {}, pagination = {}) {
     const where = {};
-    if (filters.featured === 'true' || filters.featured === true) {
+    if (
+      filters.featured === 'true' ||
+      filters.featured === true
+    ) {
       where.isFeatured = true;
+    } else if (
+      filters.featured === 'false' ||
+      filters.featured === false
+    ) {
+      where.isFeatured = false;
     }
 
     const { page, perPage, offset } = parsePagination({
