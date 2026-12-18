@@ -7,7 +7,7 @@ const { ApiError } = require('../utils');
 
 const router = express.Router();
 
-const roleEnum = z.enum(['USER', 'ADMIN']);
+const roleEnum = z.enum(['USER', 'STAFF', 'ADMIN']);
 const statusEnum = z.enum(['ACTIVE', 'DEACTIVATED']);
 
 const listQuerySchema = z.object({

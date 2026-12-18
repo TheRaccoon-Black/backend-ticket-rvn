@@ -51,7 +51,7 @@ router.get(
 router.post(
   '/verify',
   authenticate,
-  authorize('ADMIN'),
+  authorize('ADMIN', 'STAFF'),
   validate(verifyBody),
   controller.verify
 );

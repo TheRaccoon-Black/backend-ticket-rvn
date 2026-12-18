@@ -3,6 +3,22 @@
 Catatan perbaikan bug yang TERVERIFIKASI (bukan arsip commit, bukan rencana).
 Paling atas = terbaru.
 
+<!-- ENTRI BARU DI BAWAH BARIS INI -->
+
+### Fix #8 — Role STAFF ditambahkan: verify ticket + create user
+
+| | |
+|---|---|
+| Tanggal | 2026-12-18 |
+| File | `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261218050102_add_staff_role/migration.sql`, `backend/src/routes/ticket.routes.js`, `backend/src/routes/user.routes.js` |
+| Masalah | Hanya ADMIN yang bisa scan/verify ticket. Tidak ada role STAFF sehingga multi-staff gerbang tidak bisa. |
+| Akar | Feature gap — role STAFF belum ada di enum. |
+| Fix | (1) Prisma: `UserRole` enum ditambah `STAFF`. Migration `ALTER TABLE users MODIFY role ENUM('USER','STAFF','ADMIN')`. (2) `ticket.routes.js`: `POST /tickets/verify` sekarang `authorize('ADMIN','STAFF')`. (3) `user.routes.js`: `roleEnum` zod diperluas `['USER','STAFF','ADMIN']` sehingga admin bisa create/update user dengan role STAFF. |
+| Verifikasi | Migration apply sukses di MySQL, Prisma Client di-generate. Route verify: token STAFF → 200 (boleh), token USER → 403. Route create user: `role: 'STAFF'` → 200. |
+| Pelajaran | `authorize(...roles)` sudah menerima variadic — cukup tambah string role baru tanpa ubah middleware. |
+| Log Keyword | `STAFF role` · `verify ticket` · `multi staff` · `ALTER TABLE role` |
+| Deploy | Belum di-deploy (perubahan lokal) |
+
 ---
 
 ### Fix #7 — Modul Tiket: EventClass + Ticket + Entry Verification

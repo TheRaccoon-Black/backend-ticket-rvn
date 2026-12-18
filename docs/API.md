@@ -41,6 +41,7 @@ Authorization: Bearer <access_token>
 | Role | Access |
 |------|--------|
 | `USER` | Resource milik sendiri |
+| `STAFF` | Verify ticket (scan di gerbang event) |
 | `ADMIN` | Semua resource + admin panel |
 
 ---
@@ -356,7 +357,7 @@ Daftar semua user. **Hanya `ADMIN`.**
 
 | Parameter | Tipe | Default | Keterangan |
 |-----------|------|---------|------------|
-| `role` | `USER` / `ADMIN` | — | Filter berdasarkan role |
+| `role` | `USER` / `STAFF` / `ADMIN` | — | Filter berdasarkan role |
 | `status` | `ACTIVE` / `DEACTIVATED` | — | Filter berdasarkan status |
 | `search` | string | — | Cari nama atau email (case-insensitive) |
 | `page` | int | `1` | Halaman |
@@ -456,7 +457,7 @@ Menerima dua format:
 | `name` | string | Ya | 2–100 karakter |
 | `email` | string | Ya | Format email valid |
 | `password` | string | Ya | 8–72 karakter |
-| `role` | `USER` / `ADMIN` | No | Default: `USER` |
+| `role` | `USER` / `STAFF` / `ADMIN` | No | Default: `USER` |
 | `avatar` | file (image) | No | PNG, JPEG, WebP — maks 2MB |
 
 **Request (JSON)**
@@ -475,7 +476,7 @@ Menerima dua format:
 | `name` | string | Ya | 2–100 karakter |
 | `email` | string | Ya | Format email valid |
 | `password` | string | Ya | 8–72 karakter |
-| `role` | `USER` / `ADMIN` | No | Default: `USER` |
+| `role` | `USER` / `STAFF` / `ADMIN` | No | Default: `USER` |
 | `avatar` | string (URL) | No | URL string (jangan pakai untuk upload file) |
 
 **Response `201`**
@@ -525,7 +526,7 @@ Semua field optional, minimal satu harus dikirim:
 | `name` | string | No | 2–100 karakter |
 | `email` | string | No | Email baru harus unique |
 | `password` | string | No | 8–72 karakter, di-hash |
-| `role` | `USER` / `ADMIN` | No | Admin only |
+| `role` | `USER` / `STAFF` / `ADMIN` | No | Admin only |
 | `status` | `ACTIVE` / `DEACTIVATED` | No | Admin only |
 | `avatar` | file (image) | No | PNG, JPEG, WebP — maks 2MB |
 
@@ -536,7 +537,7 @@ Semua field optional, minimal satu harus dikirim:
   "name": "New Name",
   "email": "newemail@test.com",
   "password": "newpassword123",
-  "role": "ADMIN",
+  "role": "STAFF",
   "status": "DEACTIVATED",
   "avatar": "https://example.com/avatar.png"
 }
@@ -547,7 +548,7 @@ Semua field optional, minimal satu harus dikirim:
 | `name` | string | No | 2–100 karakter |
 | `email` | string | No | Email baru harus unique |
 | `password` | string | No | 8–72 karakter, di-hash |
-| `role` | `USER` / `ADMIN` | No | Admin only |
+| `role` | `USER` / `STAFF` / `ADMIN` | No | Admin only |
 | `status` | `ACTIVE` / `DEACTIVATED` | No | Admin only |
 | `avatar` | string (URL) / `null` | No | URL valid, atau `null` untuk hapus avatar |
 
@@ -556,7 +557,7 @@ Semua field optional, minimal satu harus dikirim:
 | `name` | string | No | 2–100 karakter |
 | `email` | string | No | Email baru harus unique |
 | `password` | string | No | 8–72 karakter, di-hash |
-| `role` | `USER` / `ADMIN` | No | **Admin only** |
+| `role` | `USER` / `STAFF` / `ADMIN` | No | **Admin only** |
 | `status` | `ACTIVE` / `DEACTIVATED` | No | **Admin only** |
 | `avatar` | string (URL) / null | No | `null` untuk hapus |
 
@@ -1390,7 +1391,7 @@ Sama dengan satu elemen `tickets` di `GET /tickets`.
 
 ### `POST /tickets/verify`
 
-Staff/admin scan kode tiket di gerbang masuk event. Hanya `ADMIN`.
+Staff/admin scan kode tiket di gerbang masuk event. Hanya `ADMIN` atau `STAFF`.
 
 **Request Body**
 
@@ -1485,7 +1486,7 @@ Staff/admin scan kode tiket di gerbang masuk event. Hanya `ADMIN`.
 |------|---------|
 | `400` | Body tidak valid / event bukan UPCOMING-ONGOING / tiket EXPIRED |
 | `401` | Token hilang / tidak valid |
-| `403` | Role bukan `ADMIN` |
+| `403` | Role bukan `ADMIN` / `STAFF` |
 | `404` | Kode tiket tidak ditemukan |
 
 ---
