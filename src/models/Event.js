@@ -8,11 +8,22 @@ const publicFields = {
   coverImage: true,
   venue: true,
   eventDate: true,
-  ticketPrice: true,
   status: true,
   isFeatured: true,
   serviceId: true,
   service: true,
+  ticketClasses: {
+    select: {
+      id: true,
+      name: true,
+      location: true,
+      benefits: true,
+      price: true,
+      capacity: true,
+      image: true,
+      soldCount: true,
+    },
+  },
   createdAt: true,
   updatedAt: true,
 };

@@ -2,6 +2,7 @@ const Event = require('../models/Event');
 const { ApiError, parsePagination, paginateMeta } = require('../utils');
 const { uniqueSlug, slugify } = require('../utils/slugify');
 const { prisma } = require('../config/database');
+const EventClassService = require('./EventClassService');
 
 class EventService {
   async list(filters = {}, isAdmin = false, pagination = {}) {
@@ -74,7 +75,6 @@ class EventService {
       coverImage: data.coverImage || null,
       venue: data.venue,
       eventDate: new Date(data.eventDate),
-      ticketPrice: data.ticketPrice ?? null,
       status: data.status || 'DRAFT',
       isFeatured: data.isFeatured || false,
       serviceId: data.serviceId ?? null,
@@ -91,8 +91,12 @@ class EventService {
     if (data.coverImage !== undefined) updateData.coverImage = data.coverImage;
     if (data.venue !== undefined) updateData.venue = data.venue;
     if (data.eventDate !== undefined) updateData.eventDate = new Date(data.eventDate);
-    if (data.ticketPrice !== undefined) updateData.ticketPrice = data.ticketPrice;
-    if (data.status !== undefined) updateData.status = data.status;
+    if (data.status !== undefined) {
+      updateData.status = data.status;
+      if (data.status === 'CANCELLED') {
+        await EventClassService.expireTicketsForEvent(id);
+      }
+    }
     if (data.isFeatured !== undefined) updateData.isFeatured = data.isFeatured;
     if (data.serviceId !== undefined) updateData.serviceId = data.serviceId;
 

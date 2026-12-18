@@ -8,6 +8,7 @@ const companyRoutes = require('./company.routes');
 const testimonialRoutes = require('./testimonial.routes');
 const faqRoutes = require('./faq.routes');
 const contactRoutes = require('./contact.routes');
+const ticketRoutes = require('./ticket.routes');
 const uploadRoutes = require('./upload.routes');
 
 const router = express.Router();
@@ -28,6 +29,7 @@ router.use('/company', companyRoutes);
 router.use('/testimonials', testimonialRoutes);
 router.use('/faq', faqRoutes);
 router.use('/contact', contactRoutes);
+router.use('/tickets', ticketRoutes);
 
 // File upload
 router.use('/upload', uploadRoutes);
