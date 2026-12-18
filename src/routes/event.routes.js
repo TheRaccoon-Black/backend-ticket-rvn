@@ -1,6 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/EventController');
+const eventClassController = require('../controllers/EventClassController');
 const { authenticate, authorize, validate } = require('../middleware');
 const { upload, fileToUrl } = require('../middleware/upload');
 
@@ -17,7 +18,6 @@ const eventBody = z.object({
   coverImage: z.string().min(1).optional().nullable(),
   venue: z.string().min(1),
   eventDate: z.string().datetime(),
-  ticketPrice: z.coerce.number().int().nonnegative().optional().nullable(),
   status: eventStatus.optional(),
   isFeatured: z.preprocess(
     (val) =>
@@ -92,6 +92,63 @@ router.delete(
   authenticate,
   authorize('ADMIN'),
   controller.adminDelete
+);
+
+// Event class CRUD — must be defined before '/:slug' so 'admin' isn't swallowed
+const classBody = z.object({
+  name: z.string().min(2).max(100),
+  description: z.string().max(500).optional().nullable(),
+  location: z.string().max(200).optional().nullable(),
+  benefits: z.array(z.string().max(200)).optional(),
+  price: z.coerce.number().int().nonnegative().optional(),
+  capacity: z.coerce.number().int().nonnegative().optional().nullable(),
+  image: z.string().min(1).optional().nullable(),
+});
+
+// Parse class image file upload into req.body.image (URL)
+const parseClassImage = (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    upload.single('image')(req, res, (err) => {
+      if (err) return next(err);
+      const url = fileToUrl(req);
+      if (url) req.body.image = url;
+      next();
+    });
+  } else {
+    next();
+  }
+};
+
+// Public: list classes for an event (hides DRAFT events)
+router.get(
+  '/:eventId/classes',
+  eventClassController.list
+);
+
+// Admin: CRUD classes under an event
+router.post(
+  '/admin/:eventId/classes',
+  authenticate,
+  authorize('ADMIN'),
+  parseClassImage,
+  validate(classBody),
+  eventClassController.adminCreate
+);
+
+router.patch(
+  '/admin/classes/:classId',
+  authenticate,
+  authorize('ADMIN'),
+  parseClassImage,
+  validate(classBody.partial()),
+  eventClassController.adminUpdate
+);
+
+router.delete(
+  '/admin/classes/:classId',
+  authenticate,
+  authorize('ADMIN'),
+  eventClassController.adminDelete
 );
 
 // Public: get event by slug (last, so 'admin' isn't captured as a slug)

@@ -35,6 +35,12 @@ enum FaqCategory {
   GENERAL
 }
 
+enum TicketStatus {
+  ACTIVE
+  CHECKED_IN
+  EXPIRED
+}
+
 // ---- Models ----
 
 model User {
@@ -47,6 +53,8 @@ model User {
   avatar    String?    @map("avatar")
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
+
+  tickets Ticket[]
 
   @@map("users")
 }
@@ -72,15 +80,58 @@ model Event {
   coverImage  String?     @map("cover_image")
   venue       String      @map("venue")
   eventDate   DateTime    @map("event_date")
-  ticketPrice Int?        @map("ticket_price")
   status      EventStatus @default(DRAFT) @map("status")
   isFeatured  Boolean     @default(false) @map("is_featured")
   serviceId   Int?        @map("service_id")
-  service     Service?    @relation(fields: [serviceId], references: [id])
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  service        Service?    @relation(fields: [serviceId], references: [id])
+  ticketClasses  EventClass[]
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
 
   @@map("events")
+}
+
+model EventClass {
+  id          Int      @id @default(autoincrement())
+  eventId     Int      @map("event_id")
+  name        String   @map("name")
+  description String?  @map("description")
+  location    String?  @map("location")
+  benefits    Json     @default("[]") @map("benefits")
+  price       Int      @default(0) @map("price")
+  capacity    Int?     @map("capacity")
+  image       String?  @map("image")
+  soldCount   Int      @default(0) @map("sold_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets  Ticket[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+  @@map("event_classes")
+}
+
+model Ticket {
+  id            Int          @id @default(autoincrement())
+  code          String       @unique @map("code")
+  userId        Int         @map("user_id")
+  eventClassId  Int         @map("event_class_id")
+  unitPrice     Int         @map("unit_price")
+  total         Int         @map("total")
+  status        TicketStatus @default(ACTIVE) @map("status")
+  checkedInAt   DateTime?   @map("checked_in_at")
+  checkedInBy   Int?        @map("checked_in_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventClass EventClass @relation(fields: [eventClassId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventClassId])
+  @@map("tickets")
 }
 
 model Company {
