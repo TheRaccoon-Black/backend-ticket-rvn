@@ -1,4 +1,4 @@
-const { AuthService } = require('../services');
+const { AuthService, UserService } = require('../services');
 const { asyncHandler, ok, ApiError } = require('../utils');
 
 class AuthController {
@@ -19,6 +19,16 @@ class AuthController {
 
   me = asyncHandler(async (req, res) => {
     ok(res, { user: req.user });
+  });
+
+  updateMe = asyncHandler(async (req, res) => {
+    const { name, avatar } = req.body;
+    const updateData = {};
+    if (name !== undefined) updateData.name = name;
+    if (avatar !== undefined) updateData.avatar = avatar;
+
+    const user = await UserService.updateMe(req.user.id, updateData);
+    ok(res, { user: AuthService.sanitize(user) });
   });
 
   logout = asyncHandler(async (req, res) => {

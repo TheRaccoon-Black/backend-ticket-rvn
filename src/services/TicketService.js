@@ -3,8 +3,18 @@ const EventClass = require('../models/EventClass');
 const Event = require('../models/Event');
 const { prisma } = require('../config/database');
 const { ApiError, parsePagination, paginateMeta } = require('../utils');
+const PaymentService = require('./PaymentService');
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function parseJsonIds(raw) {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function generateTicketCode() {
   let code = '';
@@ -58,6 +68,7 @@ class TicketService {
               eventClassId: Number(eventClassId),
               unitPrice,
               total: unitPrice,
+              status: 'PENDING',
             })),
           });
           await tx.eventClass.update({
@@ -91,7 +102,34 @@ class TicketService {
       },
     });
 
-    return tickets;
+    // Buat payment untuk semua ticket yang baru dibeli
+    const ticketIdNums = tickets.map((t) => t.id);
+    const itemDetails = tickets.map((t) => ({
+      id: `ticket-${t.id}`,
+      price: t.unitPrice,
+      quantity: 1,
+      name: `${classData.name} — ${event.title}`,
+      category: 'ticketing',
+    }));
+
+    let payment = null;
+    let snapUrl = null;
+    try {
+      const paymentResult = await PaymentService.createForTickets(userId, {
+        eventClassId: Number(eventClassId),
+        ticketIds: ticketIdNums,
+        amount: total,
+        itemDetails,
+      });
+      payment = { ...paymentResult.payment, ticketIds: paymentResult.payment.ticketIds };
+      snapUrl = paymentResult.snapUrl;
+    } catch (err) {
+      // Payment gagal dibuat — ticket tetap PENDING, user bisa retry
+      // (log error, biarkan user tahu payment gagal)
+      console.error('Payment creation failed:', err.message);
+    }
+
+    return { tickets, payment, snapUrl };
   }
 
   async listMine(userId, filters = {}, pagination = {}) {
@@ -138,6 +176,20 @@ class TicketService {
     return ticket;
   }
 
+  async uncheck(ticketId, adminId) {
+    const ticket = await Ticket.findById(ticketId);
+    if (!ticket) throw ApiError.notFound('Ticket not found');
+    if (ticket.status !== 'CHECKED_IN') {
+      throw ApiError.badRequest('Ticket is not in CHECKED_IN state');
+    }
+    const updated = await Ticket.update(ticket.id, {
+      status: 'ACTIVE',
+      checkedInAt: null,
+      checkedInBy: null,
+    });
+    return updated;
+  }
+
   async verifyByCode(code, staffId) {
     const normalized = code.toUpperCase().replace(/-/g, '');
     const ticket = await Ticket.findByCode(normalized);
@@ -150,6 +202,10 @@ class TicketService {
       throw ApiError.badRequest(
         `Event is ${event.status}; entry scanning is not available`
       );
+    }
+
+    if (ticket.status === 'PENDING') {
+      throw ApiError.badRequest('Ticket has not been paid yet — cannot verify entry');
     }
 
     if (ticket.status === 'CHECKED_IN') {

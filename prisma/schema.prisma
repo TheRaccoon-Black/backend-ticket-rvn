@@ -37,9 +37,17 @@ enum FaqCategory {
 }
 
 enum TicketStatus {
+  PENDING
   ACTIVE
   CHECKED_IN
   EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
 }
 
 // ---- Models ----
@@ -55,7 +63,8 @@ model User {
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
 
-  tickets Ticket[]
+  tickets  Ticket[]
+  payments Payment[]
 
   @@map("users")
 }
@@ -129,6 +138,7 @@ model Ticket {
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   eventClass EventClass @relation(fields: [eventClassId], references: [id], onDelete: Cascade)
+  payments   Payment[]
 
   @@index([userId])
   @@index([eventClassId])
@@ -177,6 +187,29 @@ model Faq {
   updatedAt DateTime    @updatedAt @map("updated_at")
 
   @@map("faqs")
+}
+
+model Payment {
+  id         Int           @id @default(autoincrement())
+  orderRef   String        @unique @map("order_ref")
+  userId     Int           @map("user_id")
+  amount     Int           @map("amount")
+  status     PaymentStatus @default(PENDING) @map("status")
+  gatewayRef String?       @map("gateway_ref")
+  snapToken  String?       @map("snap_token")
+  snapUrl    String?       @map("snap_url")
+  paidAt     DateTime?     @map("paid_at")
+  expiredAt  DateTime?     @map("expired_at")
+  ticketIds  String       @default("[]") @map("ticket_ids")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("payments")
 }
 
 model ContactMessage {

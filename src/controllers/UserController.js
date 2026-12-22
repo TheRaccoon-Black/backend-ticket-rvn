@@ -30,6 +30,11 @@ class UserController {
     const result = await UserService.delete(req.params.id);
     ok(res, result);
   });
+
+  stats = asyncHandler(async (req, res) => {
+    const stats = await UserService.stats();
+    ok(res, { stats });
+  });
 }
 
 module.exports = new UserController();

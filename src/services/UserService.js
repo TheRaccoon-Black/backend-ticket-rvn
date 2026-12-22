@@ -95,6 +95,16 @@ class UserService {
     await prisma.user.delete({ where: { id: user.id } });
     return { deleted: true, id: Number(id) };
   }
+
+  async stats() {
+    const { prisma } = require('../config/database');
+    const [totalUsers, activeUsers, adminCount] = await Promise.all([
+      prisma.User.count(),
+      prisma.User.count({ where: { status: 'ACTIVE' } }),
+      prisma.User.count({ where: { role: 'ADMIN' } }),
+    ]);
+    return { totalUsers, activeUsers, adminCount };
+  }
 }
 
 module.exports = new UserService();

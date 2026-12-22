@@ -1,6 +1,7 @@
 const EventClass = require('../models/EventClass');
 const Event = require('../models/Event');
 const Ticket = require('../models/Ticket');
+const { prisma } = require('../config/database');
 const { ApiError } = require('../utils');
 
 class EventClassService {
@@ -72,7 +73,37 @@ class EventClassService {
   async expireTicketsForEvent(eventId) {
     const classes = await EventClass.findByEventId(eventId);
     for (const cls of classes) {
-      await Ticket.markExpiredForEventClass(cls.id);
+      const result = await Ticket.markExpiredForEventClass(cls.id);
+      // Release kapasitas: soldCount -= jumlah ticket yang di-expire
+      if (result.count > 0) {
+        await prisma.eventClass.update({
+          where: { id: cls.id },
+          data: { soldCount: { decrement: result.count } },
+        });
+      }
+      // Cari PENDING payments yang punya ticket di event class ini
+      // (ticketIds = JSON string, jadi fetch semua PENDING dan filter di JS)
+      const pendingPayments = await prisma.payment.findMany({
+        where: { status: 'PENDING' },
+        select: { id: true, ticketIds: true },
+      });
+      const expiredTicketIds = await prisma.ticket.findMany({
+        where: { eventClassId: cls.id, status: 'EXPIRED' },
+        select: { id: true },
+      });
+      const expiredSet = new Set(expiredTicketIds.map((t) => t.id));
+      for (const p of pendingPayments) {
+        try {
+          const ids = JSON.parse(p.ticketIds || '[]');
+          // Tandai EXPIRED jika semua ticket di payment ini sudah EXPIRED
+          if (ids.length && ids.every((id) => expiredSet.has(id))) {
+            await prisma.payment.update({
+              where: { id: p.id },
+              data: { status: 'EXPIRED' },
+            });
+          }
+        } catch {}
+      }
     }
   }
 }

@@ -8,6 +8,7 @@ const FaqService = require('./FaqService');
 const ContactService = require('./ContactService');
 const EventClassService = require('./EventClassService');
 const TicketService = require('./TicketService');
+const PaymentService = require('./PaymentService');
 
 module.exports = {
   AuthService,
@@ -20,4 +21,5 @@ module.exports = {
   ContactService,
   EventClassService,
   TicketService,
+  PaymentService,
 };

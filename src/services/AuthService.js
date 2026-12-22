@@ -135,6 +135,21 @@ class AuthService {
     return { loggedOut: true };
   }
 
+  async updateMe(id, data) {
+    const user = await User.findById(id);
+    if (!user) throw ApiError.notFound('User not found');
+
+    const updateData = {};
+    if (data.name !== undefined) {
+      updateData.name = data.name;
+    }
+    if (data.avatar !== undefined) {
+      updateData.avatar = data.avatar;
+    }
+
+    return User.update(id, updateData);
+  }
+
   sanitize(user) {
     if (!user) return null;
     const { password, ...rest } = user;

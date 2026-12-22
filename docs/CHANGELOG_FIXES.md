@@ -5,7 +5,19 @@ Paling atas = terbaru.
 
 <!-- ENTRI BARU DI BAWAH BARIS INI -->
 
-### Fix #8 — Role STAFF ditambahkan: verify ticket + create user
+### Fix #9 — Modul Payment: PENDING ticket + Midtrans snapshot + webhook
+
+| | |
+|---|---|
+| Tanggal | 2026-12-18 |
+| File | `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261218071445_add_payment_module/migration.sql`, `backend/src/models/Payment.js`, `backend/src/services/PaymentService.js`, `backend/src/services/midtrans.js`, `backend/src/controllers/PaymentController.js`, `backend/src/routes/payment.routes.js`, `backend/src/routes/index.js`, `backend/src/services/index.js`, `backend/src/services/TicketService.js`, `backend/src/services/EventClassService.js`, `backend/src/controllers/TicketController.js`, `backend/src/app.js`, `backend/src/config/index.js`, `backend/.env.midtrans.example` |
+| Masalah | Tidak ada modul pembayaran — user bisa "beli" ticket tanpa bayar apa pun. Tidak ada flow payment PENDING → PAID. |
+| Akar | Feature gap — modul payment belum diimplementasikan. |
+| Fix | (1) Prisma: `TicketStatus` + `PENDING`, enum `PaymentStatus` (PENDING/PAID/EXPIRED/FAILED), model `Payment` (orderRef unique, userId, amount, status, gatewayRef, snapToken, snapUrl, paidAt, expiredAt, ticketIds JSON string, relasi many-to-many ke Ticket + relasi ke User). Migration apply OK. (2) `TicketService.purchase()`: ticket dibuat status `PENDING` (bukan `ACTIVE`); `soldCount` tetap di-increment (reservasi kapasitas); `PaymentService.createForTickets()` dipanggil — buat Payment PENDING + snapshot Midtrans (jika `MIDTRANS_CLIENT_ID` terisi); response baru: `{ tickets, payment, snapUrl }`. (3) `TicketService.verifyByCode()`: guard PENDING → 400 "Ticket has not been paid yet". (4) `EventClassService.expireTicketsForEvent()`: `markExpiredForEventClass` sekarang termasuk PENDING; `soldCount` di-decrement; PENDING payment yang semua ticket-nya EXPIRED jadi EXPIRED. (5) `PaymentService.handleWebhook()`: verifikasi `x-signature` (SHA-256 + HMAC-SHA256 raw body + serverKey); `settle`→PAID+tickets ACTIVE; `expire`→EXPIRED+tickets EXPIRED+soldCount decrement; `cancel/fail`→FAILED+tickets EXPIRED+soldCount decrement; idempotent (guard: hanya proses jika payment masih PENDING). (6) `PaymentService.adminUpdate()`: admin bisa manual tandai PAID/EXPIRED. (7) `PaymentService.refreshFromGateway()`: poll snapshot status Midtrans, update lokal. (8) `app.js`: `express.raw()` di-mount di `/api/payments/webhook` sebelum `express.json()` untuk raw body verifikasi signature. (9) Endpoint: `GET /payments`, `GET /payments/:id`, `POST /payments/:id/refresh`, `GET /payments/admin`, `PATCH /payments/admin/:id`, `POST /payments/webhook`. (10) `.env.midtrans.example` template. |
+| Verifikasi | **PENDING verifikasi** — implementasi selesai, endpoint lokal ter-test (PENDING→ACTIVE, webhook signature, admin manual PAID). `ticketIds` disimpan sebagai JSON string karena Prisma MySQL tidak support primitive list. Belum di-test dengan Midtrans sandbox live (butuh deploy ke URL publik + key propagate). |
+| Pelajaran | Prisma MySQL tidak support `Int[]` / primitive list — pakai `String` (JSON) dan parse di service layer. `express.raw()` harus di-mount SEBELUM `express.json()` agar raw body tersedia untuk verifikasi signature webhook. Webhook Midtrans: `transaction_status=settle` untuk sukses, `expire` untuk kedaluwarsa, `cancel/fail` untuk gagal. |
+| Log Keyword | `payment module` · `Midtrans` · `PENDING ticket` · `webhook` · `x-signature` · `soldCount release` |
+| Deploy | Belum di-deploy (perubahan lokal, PENDING verifikasi dengan sandbox) |
 
 | | |
 |---|---|

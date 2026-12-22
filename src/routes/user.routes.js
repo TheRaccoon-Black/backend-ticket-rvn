@@ -116,6 +116,14 @@ router.patch(
   controller.update
 );
 
+// Stats — admin only
+router.get(
+  '/stats',
+  authenticate,
+  authorize('ADMIN'),
+  controller.stats
+);
+
 // Delete user — admin only, cannot delete self
 router.delete(
   '/:id',

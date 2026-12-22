@@ -57,7 +57,11 @@ class Company {
     const { services: _ignored, ...rest } = data;
     const updateData = { ...rest };
     if (rest.socialLinks !== undefined) {
-      updateData.socialLinks = rest.socialLinks ? JSON.stringify(rest.socialLinks) : null;
+      let sl = rest.socialLinks;
+      if (typeof sl === 'string') {
+        try { sl = JSON.parse(sl); } catch { sl = null; }
+      }
+      updateData.socialLinks = sl ? JSON.stringify(sl) : null;
     }
 
     const updated = await prisma.company.update({

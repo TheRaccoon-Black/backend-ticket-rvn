@@ -46,7 +46,7 @@ Authorization: Bearer <access_token>
 
 ---
 
-## Alur Modul Tiket
+## Alur Modul Tiket + Payment
 
 ```
 Admin membuat event
@@ -66,31 +66,50 @@ User (terdaftar) beli tiket
    - sistem cek: quantity ≤ sisa kapasitas
    - snapshot harga: unitPrice = harga kelas saat beli
    - ticket code 8-huruf di-generate (khusus, bebas karakter ambigu)
-   - soldCount kelas di-increment
+   - soldCount kelas di-increment (reservasi kapasitas)
+   - tiket dibuat status PENDING (bukan ACTIVE — belum dibayar)
+   - Payment PENDING dibuat + snapshot Midtrans (snapUrl)
+   - Response: { tickets, payment, snapUrl }
+        │
+        ▼
+User bayar via Midtrans snap page
+   - Redirect ke snapUrl (atau user buka manual)
+   - VA / QRIS / kartu / e-wallet
+        │
+        ▼
+Webhook Midtrans masuk (POST /payments/webhook)
+   - Verifikasi x-signature (SHA-256 + HMAC)
+   - settle → payment PAID + semua ticket → ACTIVE
+   - expire  → payment EXPIRED + ticket → EXPIRED + soldCount release
+   - fail    → payment FAILED + ticket → EXPIRED + soldCount release
         │
         ▼
 User melihat tiketnya
    GET /tickets → daftar tiketnya (filter: eventClassId, status)
    GET /tickets/:id → detail satu tiket (owner atau ADMIN)
+   GET /payments → history pembayaran (filter: status)
         │
         ▼
-Hari-H event: staff scan kode di gerbang
+Hari-H event: staff/admin scan kode di gerbang
    POST /tickets/verify { code }
    - hanya untuk event status UPCOMING / ONGOING
-   - tiket aktif → jadi CHECKED_IN, catat checkedInAt + checkedInBy
-   - sudah CHECKED_IN → response sudah ditandai alreadyCheckedIn: true
+   - hanya ticket ACTIVE yang bisa di-scan
+   - ticket PENDING → 400 "belum dibayar"
+   - sudah CHECKED_IN → response alreadyCheckedIn: true
    - EXPIRED → 400
         │
         ▼
 Event CANCELLED / PAST
-   - semua ticket yang masih ACTIVE otomatis jadi EXPIRED
+   - semua ticket ACTIVE + PENDING otomatis jadi EXPIRED
+   - semua payment PENDING terkait jadi EXPIRED
+   - soldCount di-release (decrement)
    - pembelian & scan diblokir
 ```
 
 Catatan penting:
 - Harga tiket diambil dari `EventClass.price` (per kelas, per event).
 - Kapasitas dihitung via `EventClass.soldCount` (counter denormalisasi),
-  di-increment atomik di dalam transaksi saat beli.
+  di-increment saat PENDING, di-decrement saat EXPIRED/FAILED.
 - Tiap user bisa beli maksimum **10 tiket per transaksi** (limite hard di
   skema Zod). Untuk jumlah lebih besar, admin perlu menambah kapasitas kelas.
 - Tiap pembelian menghasilkan **N tiket individual**, masing-masing punya
@@ -98,6 +117,12 @@ Catatan penting:
 - `unitPrice` dan `total` per tiket: saat ini selalu sama (1 tiket = 1 lembar).
   `total` dipertahankan sebagai snapshot harga transaksi — berguna kalau nanti
   ada fitur diskon/paket di mana `total < unitPrice`.
+- **Payment**: 1 Payment = 1 transaksi (bisa cover N ticket dari 1 purchase).
+  Status Payment: `PENDING` → `PAID` | `EXPIRED` | `FAILED`.
+  Webhook Midtrans (sandbox): `settle`→PAID, `expire`→EXPIRED, `cancel/fail`→FAILED.
+- Jika `MIDTRANS_CLIENT_ID` belum terisi di `.env`, ticket tetap dibuat
+  PENDING tanpa snapshot — admin harus manual tandai PAID via
+  `PATCH /payments/admin/:id`.
 
 ---
 
@@ -1197,7 +1222,8 @@ verifikasi masuk di event.
 
 ### `POST /tickets`
 
-Beli tiket. Semua role terautentikasi (`USER` dan `ADMIN`).
+Beli tiket. Semua role terautentikasi (`USER`, `STAFF`, `ADMIN`).
+Tiket dibuat status `PENDING` — user harus bayar dulu sebelum bisa di-scan.
 
 **Request Body**
 
@@ -1211,8 +1237,8 @@ Beli tiket. Semua role terautentikasi (`USER` dan `ADMIN`).
 - `quantity` melebihi sisa kapasitas → `400`
 
 > Setiap tiket di-generate sebagai **1 kode unik per lembar**.
-> `quantity: 3` → response berisi **3 tiket**, masing-masing punya `code` berbeda
-> dan `total` = harga 1 lembar.
+> `quantity: 3` → response berisi **3 tiket**, masing-masing punya `code` berbeda.
+> Semua tiket status `PENDING` sampai payment `PAID` via webhook Midtrans.
 
 **Response `201`**
 ```json
@@ -1225,35 +1251,29 @@ Beli tiket. Semua role terautentikasi (`USER` dan `ADMIN`).
         "code": "K78FEQEU",
         "unitPrice": 200000,
         "total": 200000,
-        "status": "ACTIVE",
-        "checkedInAt": null,
-        "checkedInBy": null,
-        "createdAt": "..."
-      },
-      {
-        "id": 2,
-        "code": "AB3KD9MN",
-        "unitPrice": 200000,
-        "total": 200000,
-        "status": "ACTIVE",
-        "checkedInAt": null,
-        "checkedInBy": null,
-        "createdAt": "..."
-      },
-      {
-        "id": 3,
-        "code": "XZ7W2LQP",
-        "unitPrice": 200000,
-        "total": 200000,
-        "status": "ACTIVE",
+        "status": "PENDING",
         "checkedInAt": null,
         "checkedInBy": null,
         "createdAt": "..."
       }
-    ]
+    ],
+    "payment": {
+      "id": 1,
+      "orderRef": "a1b2c3d4e5f6...",
+      "amount": 200000,
+      "status": "PENDING",
+      "snapUrl": "https://snap.sandbox.midtrans.net/abc123...",
+      "expiredAt": "2026-12-18T06:30:00.000Z",
+      "ticketIds": [1, 2, 3]
+    },
+    "snapUrl": "https://snap.sandbox.midtrans.net/abc123..."
   }
 }
 ```
+
+> `snapUrl` = URL Midtrans snapshot page (untuk redirect user ke payment page).
+> Jika `MIDTRANS_CLIENT_ID` belum terisi di `.env`, `snapUrl` = `null` dan
+> admin harus manual tandai PAID via `PATCH /payments/admin/:id`.
 
 **Error Responses**
 
@@ -1275,7 +1295,7 @@ Daftar tiket milik user yang sedang login.
 | Parameter | Tipe | Keterangan |
 |-----------|------|------------|
 | `eventClassId` | int | Filter per kelas |
-| `status` | `ACTIVE` / `CHECKED_IN` / `EXPIRED` | Filter per status |
+| `status` | `PENDING` / `ACTIVE` / `CHECKED_IN` / `EXPIRED` | Filter per status |
 | `page` | int | Default 1 |
 | `per_page` | int | Default 10, maks 100 |
 
@@ -1484,10 +1504,230 @@ Staff/admin scan kode tiket di gerbang masuk event. Hanya `ADMIN` atau `STAFF`.
 
 | Kode | Kondisi |
 |------|---------|
-| `400` | Body tidak valid / event bukan UPCOMING-ONGOING / tiket EXPIRED |
+| `400` | Body tidak valid / event bukan UPCOMING-ONGOING / tiket PENDING (belum dibayar) / tiket EXPIRED |
 | `401` | Token hilang / tidak valid |
 | `403` | Role bukan `ADMIN` / `STAFF` |
 | `404` | Kode tiket tidak ditemukan |
+
+---
+
+## Payments
+
+Modul pembayaran via Midtrans (sandbox). Setiap `POST /tickets` otomatis
+membuat 1 Payment record. Status Payment: `PENDING` → `PAID` | `EXPIRED` | `FAILED`.
+
+### `GET /payments`
+
+Daftar payment milik user yang sedang login. Semua role terautentikasi.
+
+**Query Parameters**
+
+| Parameter | Tipe | Default | Keterangan |
+|-----------|------|---------|------------|
+| `status` | `PENDING` / `PAID` / `EXPIRED` / `FAILED` | — | Filter status |
+| `page` | int | `1` | Halaman |
+| `per_page` | int | `10` | Item per halaman (maks 100) |
+
+**Response `200`**
+```json
+{
+  "success": true,
+  "data": {
+    "payments": [
+      {
+        "id": 1,
+        "orderRef": "a1b2c3d4e5f6...",
+        "amount": 500000,
+        "status": "PENDING",
+        "snapUrl": "https://snap.sandbox.midtrans.net/abc123...",
+        "paidAt": null,
+        "expiredAt": "2026-12-18T06:30:00.000Z",
+        "ticketIds": [101, 102, 103],
+        "user": { "id": 2, "name": "Ticket User", "email": "...", "avatar": null },
+        "tickets": [
+          {
+            "id": 101,
+            "code": "K78FEQEU",
+            "status": "PENDING",
+            "unitPrice": 200000,
+            "total": 200000,
+            "eventClass": { "id": 8, "name": "Regular", "price": 200000, "event": { "title": "Concert X", "status": "UPCOMING" } }
+          }
+        ],
+        "createdAt": "..."
+      }
+    ]
+  },
+  "meta": { "page": 1, "perPage": 10, "total": 1, "totalPages": 1 }
+}
+```
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Query parameter tidak valid |
+| `401` | Token hilang / tidak valid |
+
+---
+
+### `GET /payments/:id`
+
+Detail satu payment. Owner atau `ADMIN`.
+
+**Response `200`** — bentuk yang sama dengan satu elemen `payments` di `GET /payments`.
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `401` | Token hilang / tidak valid |
+| `403` | Bukan owner dan bukan `ADMIN` |
+| `404` | Payment tidak ditemukan |
+
+---
+
+### `POST /payments/:id/refresh`
+
+Poll status payment ke Midtrans (untuk fallback jika webhook terlambat).
+Owner atau `ADMIN`. Hanya bisa dipanggil saat payment masih `PENDING`.
+
+**Response `200`**
+```json
+{
+  "success": true,
+  "data": {
+    "payment": {
+      "id": 1,
+      "orderRef": "a1b2c3d4e5f6...",
+      "amount": 500000,
+      "status": "PAID",
+      "paidAt": "2026-12-18T05:10:00.000Z",
+      "ticketIds": [101, 102, 103],
+      "refreshed": true
+    }
+  }
+}
+```
+
+> `refreshed: false` berarti status belum berubah (masih `PENDING`).
+> Jika `MIDTRANS_CLIENT_ID` belum terisi di `.env`, endpoint ini
+> mengembalikan `400` — gunakan `PATCH /payments/admin/:id` sebagai gantinya.
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Gateway belum dikonfigurasi / payment bukan PENDING |
+| `401` | Token hilang / tidak valid |
+| `403` | Bukan owner dan bukan `ADMIN` |
+| `404` | Payment tidak ditemukan |
+
+---
+
+### `GET /payments/admin`
+
+Daftar semua payment. **Hanya `ADMIN`.**
+
+**Query Parameters**
+
+| Parameter | Tipe | Default | Keterangan |
+|-----------|------|---------|------------|
+| `status` | `PENDING` / `PAID` / `EXPIRED` / `FAILED` | — | Filter status |
+| `userId` | int | — | Filter per user |
+| `orderRef` | string | — | Cari by order reference |
+| `page` | int | `1` | Halaman |
+| `per_page` | int | `10` | Item per halaman (maks 100) |
+
+**Response `200`** — sama dengan `GET /payments` tapi tanpa filter user.
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Query parameter tidak valid |
+| `401` | Token hilang / tidak valid |
+| `403` | Role bukan `ADMIN` |
+
+---
+
+### `PATCH /payments/admin/:id`
+
+Admin manual tandai payment. **Hanya `ADMIN`.** Bisa untuk:
+- Menandai `PAID` (edge case: webhook gagal tapi user sudah bayar)
+- Menandai `EXPIRED` (edge case: webhook terlambat, PENDING sudah lama)
+
+**Request Body**
+
+| Field | Tipe | Validasi |
+|-------|------|----------|
+| `status` | `PAID` / `EXPIRED` | Hanya payment yang masih `PENDING` yang bisa di-update |
+
+**Response `200`**
+```json
+{
+  "success": true,
+  "data": {
+    "payment": {
+      "id": 1,
+      "orderRef": "a1b2c3d4e5f6...",
+      "amount": 500000,
+      "status": "PAID",
+      "paidAt": "2026-12-18T06:00:00.000Z",
+      "ticketIds": [101, 102, 103]
+    }
+  }
+}
+```
+
+> `status=PAID` → semua ticket terkait → `ACTIVE`.
+> `status=EXPIRED` → semua ticket terkait → `EXPIRED`, `soldCount` di-release.
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Status tidak valid |
+| `401` | Token hilang / tidak valid |
+| `403` | Role bukan `ADMIN` |
+| `404` | Payment tidak ditemukan |
+| `409` | Payment sudah bukan `PENDING` (sudah diproses) |
+
+---
+
+### `POST /payments/webhook`
+
+Callback dari Midtrans server. **Publik (tanpa JWT auth)** — verifikasi
+dilakukan via `x-signature` header (SHA-256 + HMAC-SHA256 raw body).
+
+> Endpoint ini **tidak di-proteksi rate limiter** karena dipanggil
+> oleh server Midtrans, bukan oleh user.
+
+**Body (dari Midtrans)**
+```json
+{
+  "order_id": "a1b2c3d4e5f6...",
+  "transaction_status": "settle",
+  "transaction_time": "2026-12-18T05:10:00.000Z",
+  "payment_type": "gopay"
+}
+```
+
+**Mapping `transaction_status` Midtrans → status lokal:**
+
+| `transaction_status` | Payment.status | Aksi |
+|----------------------|----------------|------|
+| `settle` | `PAID` | tickets → `ACTIVE` |
+| `expire` | `EXPIRED` | tickets → `EXPIRED`, `soldCount` decrement |
+| `cancel` / `fail` | `FAILED` | tickets → `EXPIRED`, `soldCount` decrement |
+
+**Response `200`**
+```json
+{ "success": true, "data": { "received": true } }
+```
+
+> Response selalu `200` (agar Midtrans tidak retry). Jika signature gagal → `401`.
+> Jika payment sudah bukan `PENDING` → response tetap `200` dengan `idempotent: true`.
 
 ---
 

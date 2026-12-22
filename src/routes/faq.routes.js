@@ -17,10 +17,7 @@ const faqBody = z.object({
 // Public: list all
 router.get('/', controller.list);
 
-// Public: get single
-router.get('/:id', controller.get);
-
-// Admin
+// Admin — MUST be before '/:id' so /admin doesn't match as id
 router.get(
   '/admin',
   authenticate,
@@ -50,5 +47,8 @@ router.delete(
   authorize('ADMIN'),
   controller.adminDelete
 );
+
+// Public: get single
+router.get('/:id', controller.get);
 
 module.exports = router;

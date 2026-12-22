@@ -3,8 +3,8 @@ const { asyncHandler, ok } = require('../utils');
 
 class TicketController {
   purchase = asyncHandler(async (req, res) => {
-    const tickets = await TicketService.purchase(req.user.id, req.body);
-    ok(res, { tickets }, 201);
+    const { tickets, payment, snapUrl } = await TicketService.purchase(req.user.id, req.body);
+    ok(res, { tickets, payment, snapUrl }, 201);
   });
 
   mine = asyncHandler(async (req, res) => {
@@ -26,6 +26,11 @@ class TicketController {
   verify = asyncHandler(async (req, res) => {
     const result = await TicketService.verifyByCode(req.body.code, req.user.id);
     ok(res, result);
+  });
+
+  adminUncheck = asyncHandler(async (req, res) => {
+    const ticket = await TicketService.uncheck(req.params.id, req.user.id);
+    ok(res, { ticket });
   });
 }
 

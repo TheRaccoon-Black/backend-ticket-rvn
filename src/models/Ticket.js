@@ -81,7 +81,7 @@ class Ticket {
 
   static async markExpiredForEventClass(eventClassId) {
     return prisma.ticket.updateMany({
-      where: { eventClassId: Number(eventClassId), status: 'ACTIVE' },
+      where: { eventClassId: Number(eventClassId), status: { in: ['ACTIVE', 'PENDING'] } },
       data: { status: 'EXPIRED' },
     });
   }
