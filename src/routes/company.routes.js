@@ -17,7 +17,11 @@ const companyBody = z.object({
   phone: z.string().optional().nullable(),
   email: z.string().email().optional().nullable(),
   website: z.string().url().optional().nullable(),
-  socialLinks: z.record(z.string()).optional().nullable(),
+  socialLinks: z.union([
+    z.record(z.string()),
+    z.string(),
+    z.null(),
+  ]).optional(),
   mission: z.string().optional().nullable(),
   vision: z.string().optional().nullable(),
 });

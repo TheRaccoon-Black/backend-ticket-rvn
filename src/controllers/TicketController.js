@@ -3,8 +3,8 @@ const { asyncHandler, ok } = require('../utils');
 
 class TicketController {
   purchase = asyncHandler(async (req, res) => {
-    const tickets = await TicketService.purchase(req.user.id, req.body);
-    ok(res, { tickets }, 201);
+    const { tickets, payment, snapUrl } = await TicketService.purchase(req.user.id, req.body);
+    ok(res, { tickets, payment, snapUrl }, 201);
   });
 
   mine = asyncHandler(async (req, res) => {
@@ -23,9 +23,23 @@ class TicketController {
     ok(res, { tickets }, 200, { meta });
   });
 
+  download = asyncHandler(async (req, res) => {
+    const canAccessAll = req.user.role === 'ADMIN' || req.user.role === 'STAFF';
+    const { pdf, filename } = await TicketService.getPdf(req, req.user.id, req.params.id, canAccessAll);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', pdf.length);
+    res.send(pdf);
+  });
+
   verify = asyncHandler(async (req, res) => {
     const result = await TicketService.verifyByCode(req.body.code, req.user.id);
     ok(res, result);
+  });
+
+  adminUncheck = asyncHandler(async (req, res) => {
+    const ticket = await TicketService.uncheck(req.params.id, req.user.id);
+    ok(res, { ticket });
   });
 }
 

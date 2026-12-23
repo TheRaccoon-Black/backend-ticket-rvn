@@ -99,7 +99,21 @@ const classBody = z.object({
   name: z.string().min(2).max(100),
   description: z.string().max(500).optional().nullable(),
   location: z.string().max(200).optional().nullable(),
-  benefits: z.array(z.string().max(200)).optional(),
+  benefits: z.preprocess(
+    (val) => {
+      if (Array.isArray(val)) return val;
+      if (typeof val !== 'string') return val;
+      try {
+        const parsed = JSON.parse(val);
+        if (Array.isArray(parsed)) return parsed;
+      } catch { /* not JSON, fall through to comma-split */ }
+      return val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    },
+    z.array(z.string().max(200)).optional()
+  ),
   price: z.coerce.number().int().nonnegative().optional(),
   capacity: z.coerce.number().int().nonnegative().optional().nullable(),
   image: z.string().min(1).optional().nullable(),

@@ -13,7 +13,7 @@ const purchaseBody = z.object({
 
 const ticketListQuery = z.object({
   eventClassId: z.coerce.number().int().positive().optional(),
-  status: z.enum(['ACTIVE', 'CHECKED_IN', 'EXPIRED']).optional(),
+  status: z.enum(['PENDING', 'ACTIVE', 'CHECKED_IN', 'EXPIRED']).optional(),
   page: z.coerce.number().int().positive().optional(),
   per_page: z.coerce.number().int().positive().max(100).optional(),
 });
@@ -21,7 +21,7 @@ const ticketListQuery = z.object({
 const adminTicketListQuery = z.object({
   eventClassId: z.coerce.number().int().positive().optional(),
   userId: z.coerce.number().int().positive().optional(),
-  status: z.enum(['ACTIVE', 'CHECKED_IN', 'EXPIRED']).optional(),
+  status: z.enum(['PENDING', 'ACTIVE', 'CHECKED_IN', 'EXPIRED']).optional(),
   code: z.string().min(1).max(20).optional(),
   page: z.coerce.number().int().positive().optional(),
   per_page: z.coerce.number().int().positive().max(100).optional(),
@@ -63,6 +63,23 @@ router.get(
   authorize('ADMIN'),
   validate(adminTicketListQuery, 'query'),
   controller.adminList
+);
+
+// Admin: undo check-in (reset ticket to ACTIVE)
+router.patch(
+  '/admin/:id/uncheck',
+  authenticate,
+  authorize('ADMIN'),
+  controller.adminUncheck
+);
+
+// GET /tickets/:id/download — download ticket PDF (owner or admin)
+// Declared before /:id so it is not swallowed by the generic ticket route.
+router.get(
+  '/:id/download',
+  authenticate,
+  validate(z.object({ id: z.coerce.number().int().positive() }), 'params'),
+  controller.download
 );
 
 // GET /tickets/:id — owner or admin
