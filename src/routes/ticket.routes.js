@@ -73,6 +73,15 @@ router.patch(
   controller.adminUncheck
 );
 
+// GET /tickets/:id/download — download ticket PDF (owner or admin)
+// Declared before /:id so it is not swallowed by the generic ticket route.
+router.get(
+  '/:id/download',
+  authenticate,
+  validate(z.object({ id: z.coerce.number().int().positive() }), 'params'),
+  controller.download
+);
+
 // GET /tickets/:id — owner or admin
 router.get(
   '/:id',

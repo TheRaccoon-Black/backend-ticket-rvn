@@ -23,6 +23,15 @@ class TicketController {
     ok(res, { tickets }, 200, { meta });
   });
 
+  download = asyncHandler(async (req, res) => {
+    const canAccessAll = req.user.role === 'ADMIN' || req.user.role === 'STAFF';
+    const { pdf, filename } = await TicketService.getPdf(req, req.user.id, req.params.id, canAccessAll);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', pdf.length);
+    res.send(pdf);
+  });
+
   verify = asyncHandler(async (req, res) => {
     const result = await TicketService.verifyByCode(req.body.code, req.user.id);
     ok(res, result);

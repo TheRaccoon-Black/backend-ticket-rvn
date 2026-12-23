@@ -1,3 +1,4 @@
+const { buildTicketPdf } = require('../utils/ticket-pdf');
 const Ticket = require('../models/Ticket');
 const EventClass = require('../models/EventClass');
 const Event = require('../models/Event');
@@ -174,6 +175,25 @@ class TicketService {
       throw ApiError.forbidden("Cannot access another user's ticket");
     }
     return ticket;
+  }
+
+  async getPdf(req, userId, ticketId, canAccessAll = false) {
+    const ticket = await this.getMine(userId, ticketId, canAccessAll);
+
+    let payment = null;
+    if (ticket.payments && ticket.payments.length) {
+      payment = [...ticket.payments].sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+      )[0];
+    }
+    if (!payment) {
+      const Payment = require('../models/Payment');
+      const matches = await Payment.findByTicketId(ticket.id);
+      payment = matches[0] || null;
+    }
+
+    const pdf = await buildTicketPdf({ req, ticket, payment });
+    return { pdf, filename: `tiket-${ticket.code}.pdf` };
   }
 
   async uncheck(ticketId, adminId) {

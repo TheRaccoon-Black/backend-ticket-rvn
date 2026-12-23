@@ -5,6 +5,20 @@ Paling atas = terbaru.
 
 <!-- ENTRI BARU DI BAWAH BARIS INI -->
 
+### Fix #10 — Fitur baru: download tiket PDF dengan QR code (`GET /tickets/:id/download`)
+
+| | |
+|---|---|
+| Tanggal | 2026-12-23 |
+| File | `backend/src/utils/ticket-pdf.js` (baru), `backend/src/utils/fonts/Fraunces.ttf`, `backend/src/utils/fonts/JetBrainsMono-Regular.ttf` (baru), `backend/src/services/TicketService.js` (`getPdf`), `backend/src/controllers/TicketController.js` (`download`), `backend/src/routes/ticket.routes.js`, `backend/src/models/Ticket.js` (`payments`, `benefits` select), `backend/src/models/Payment.js` (`findByTicketId`), `backend/package.json` (`pdfkit`, `qrcode`), `backend/docs/API.md` |
+| Masalah | User tidak bisa mengunduh tiket dalam bentuk file — tidak ada endpoint/format PDF. |
+| Akar | Feature gap — belum ada generator PDF/QR di backend. |
+| Fix | (1) `buildTicketPdf()` via `pdfkit` (A5 landscape, 1 halaman, ukuran eksplisit `[595,419]`, `margin:0`, `lineBreak:false` untuk teks satu baris) + QR PNG dari `qrcode.toBuffer`. **Redesign 2026-12-23 mengikuti tema frontend**: palet cream `#faf8f5` / ink `#1a1a1a` / accent `#c84b00` / border `#e0dcd5`; font Fraunces (judul) + JetBrains Mono (body) di `src/utils/fonts/`; layout ticket-pass — kolom kiri (judul 14pt, kelas oranye, venue, tanggal, Purchased/Price, benefits, pembeli, footer) · QR di kiri garis perforasi putus-putus + notch lingkaran · panel kanan tint `#fffaf7` (kotak kode tiket mono letter-spaced, status badge berwarna, info pembayaran). Cover event dihapus (frontend Ticket Pass juga tanpa cover). (2) `TicketService.getPdf(req, userId, ticketId, canAccessAll)` — cek akses via `getMine`; pembayaran dicari lewat `Payment.findByTicketId` (scan `ticketIds` JSON; relasi Prisma `Payment.tickets` kosong) dengan fallback ke relasi `ticket.payments`. (3) `TicketController.download` — set header `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="tiket-<CODE>.pdf"`, `Content-Length`. (4) Route `GET /tickets/:id/download` dideclare **sebelum** `/:id` agar tidak tertangkap route generik. (5) **Akses:** `canAccessAll = role === 'ADMIN' \|\| role === 'STAFF'` — STAFF+ADMIN boleh semua tiket, USER hanya milik sendiri. (6) `Ticket.js`: `publicFields` tambah `payments`, `classSelect` tambah `benefits`. (7) `package.json`: dep `pdfkit@0.21.0`, `qrcode@1.5.4`. |
+| Verifikasi | **Terbukti via curl (server live)**: admin → `200 application/pdf`, 1 halaman, `tiket-59SWWMMY.pdf`; no-auth → `401`; tiket tidak ada → `404`; STAFF → tiket user lain `200`; USER(2) → tiket sendiri `200`, tiket user lain → `403`. Render PDF→PNG (pdf-to-png-converter): PENDING & ACTIVE — judul Fraunces, QR, harga, benefits, badge, footer rapi tanpa overlap; live endpoint 200 (13530 B, 1 hal, font embedded). **Belum diuji lewat tombol frontend** (PENDING verifikasi browser). |
+| Pelajaran | `pdfkit` 0.21 pakai `.image()` bukan `.addImage()`. `text()` dengan x/y+width dekat dasar halaman memicu auto-page-break (`continueOnNewPage`) → pakai `lineBreak:false` / `heightOfString` + ukuran halaman eksplisit. `http.get()` butuh URL lengkap (`url.href`), bukan `host+path` → `ERR_INVALID_PROTOCOL`. `align:'right'` diabaikan saat `lineBreak:false` → hitung posisi via `widthOfString`. Relasi `Payment.tickets` Prisma kosong; payment ditemukan lewat `ticketIds` JSON. Akses download awalnya hanya owner/ADMIN (STAFF kena 403) → diperbaiki via `canAccessAll`. PDF awal tak serasi tema frontend → redesign pakai palet+font frontend. `Ticket.findById` select tak punya `coverImage` → cover tak pernah load; cover akhirnya dihapus. Judul Fraunces 17pt tak muat kolom → 14pt. PDFKit variable TTF jalan untuk display font. |
+| Log Keyword | `ticket-pdf` · `buildTicketPdf` · `/tickets/:id/download` · `pdfkit` · `qrcode` · `getPdf` · `findByTicketId` · `Content-Disposition` · `canAccessAll` · `ERR_INVALID_PROTOCOL` · `Fraunces` · `JetBrains Mono` · `redesign` |
+| Deploy | Belum di-deploy (lokal, PENDING verifikasi browser) |
+
 ### Fix #9 — Modul Payment: PENDING ticket + Midtrans snapshot + webhook
 
 | | |

@@ -11,7 +11,20 @@ const classSelect = {
     price: true,
     capacity: true,
     soldCount: true,
+    benefits: true,
     event: eventSelect,
+  },
+};
+const paymentSelect = {
+  select: {
+    id: true,
+    orderRef: true,
+    amount: true,
+    status: true,
+    gatewayRef: true,
+    snapUrl: true,
+    paidAt: true,
+    createdAt: true,
   },
 };
 
@@ -26,6 +39,7 @@ const publicFields = {
   createdAt: true,
   user: userSelect,
   eventClass: classSelect,
+  payments: paymentSelect,
 };
 
 class Ticket {

@@ -63,6 +63,20 @@ class Payment {
     });
   }
 
+  static async findByTicketId(ticketId) {
+    const target = Number(ticketId);
+    const rows = await prisma.payment.findMany({
+      select: publicFields,
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows
+      .filter((p) => {
+        const ids = parseTicketIds(p.ticketIds);
+        return ids.map(Number).includes(target);
+      })
+      .map(serializePayment);
+  }
+
   static async findByUser(userId, where = {}, { skip = 0, take } = {}) {
     const rows = await prisma.payment.findMany({
       where: { userId: Number(userId), ...where },

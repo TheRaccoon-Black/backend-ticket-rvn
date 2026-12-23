@@ -87,6 +87,7 @@ Webhook Midtrans masuk (POST /payments/webhook)
 User melihat tiketnya
    GET /tickets → daftar tiketnya (filter: eventClassId, status)
    GET /tickets/:id → detail satu tiket (owner atau ADMIN)
+   GET /tickets/:id/download → unduh tiket PDF + QR code (STAFF/ADMIN semua, USER milik sendiri)
    GET /payments → history pembayaran (filter: status)
         │
         ▼
@@ -1405,6 +1406,48 @@ Sama dengan satu elemen `tickets` di `GET /tickets`.
 |------|---------|
 | `401` | Token hilang / tidak valid |
 | `403` | Bukan pemilik dan bukan `ADMIN` |
+| `404` | Tiket tidak ditemukan |
+
+---
+
+### `GET /tickets/:id/download`
+
+Unduh tiket dalam format **PDF** (A5 landscape, 1 halaman) lengkap dengan QR code — seperti e-ticket event.
+
+**Akses:** `STAFF` dan `ADMIN` boleh mengunduh tiket siapa pun; `USER` hanya tiket miliknya sendiri. Wajib login.
+
+**Path Params**
+
+| Param | Tipe | Keterangan |
+|-------|------|------------|
+| `id` | integer | ID tiket |
+
+**Response `200`** — bukan JSON, melainkan file PDF langsung:
+
+```
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="tiket-59SWWMMY.pdf"
+Content-Length: 13530
+```
+
+Desain mengikuti tema frontend (Ticket Pass): latar cream, aksen oranye, font **Fraunces** (judul) + **JetBrains Mono** (isi). Kartu putih dengan garis perforasi putus-putus di antara kolom kiri dan panel kanan.
+
+| Area | Isi |
+|------|-----|
+| Kolom kiri | Judul event (Fraunces), kelas tiket (oranye), venue, tanggal (`dd/mm/yyyy hh:mm`), `PURCHASED` (tanggal beli), `PRICE` (total), `BENEFITS` (bila ada), `PURCHASED BY` (nama + email pembeli), footer "Present this ticket at the gate · one code per entry" |
+| Tengah (sebelah kiri perforasi) | QR code dari `ticket.code` + label `SCAN AT ENTRY` |
+| Panel kanan (tint oranye muda) | `TICKET CODE` (kotak kode mono, letter-spaced), status badge berwarna (`PENDING` amber / `ACTIVE` green / `CHECKED_IN` blue / `EXPIRED` red), `PAYMENT` (orderRef, Midtrans, status, tanggal bayar bila ada, catatan bila masih PENDING) |
+
+> Pembayaran terkait dicari lewat field `ticketIds` (JSON string) di tabel `payments` — relasi Prisma `Payment.tickets` kosong.
+> QR dibuat dari `ticket.code` (8 karakter), sehingga kode yang sama dengan yang di-scan di gerbang.
+> Font Fraunces & JetBrains Mono di-bundle di `backend/src/utils/fonts/`.
+
+**Error Responses**
+
+| Kode | Kondisi |
+|------|---------|
+| `401` | Token hilang / tidak valid |
+| `403` | `USER` mencoba mengunduh tiket milik orang lain |
 | `404` | Tiket tidak ditemukan |
 
 ---
