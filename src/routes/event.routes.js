@@ -2,6 +2,7 @@ const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/EventController');
 const eventClassController = require('../controllers/EventClassController');
+const eventGalleryController = require('../controllers/EventGalleryController');
 const { authenticate, authorize, validate } = require('../middleware');
 const { upload, fileToUrl } = require('../middleware/upload');
 
@@ -163,6 +164,54 @@ router.delete(
   authenticate,
   authorize('ADMIN'),
   eventClassController.adminDelete
+);
+
+// Public: list gallery for an event (hides DRAFT events)
+router.get('/:eventId/gallery', eventGalleryController.list);
+
+// Admin: gallery CRUD under an event
+const galleryBody = z.object({
+  url: z.string().min(1).optional().nullable(),
+  caption: z.string().max(200).optional().nullable(),
+  sortOrder: z.coerce.number().int().optional(),
+});
+
+const parseGalleryImage = (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    upload.single('image')(req, res, (err) => {
+      if (err) return next(err);
+      const url = fileToUrl(req);
+      if (url) req.body.url = url;
+      next();
+    });
+  } else {
+    next();
+  }
+};
+
+router.post(
+  '/admin/:eventId/gallery',
+  authenticate,
+  authorize('ADMIN'),
+  parseGalleryImage,
+  validate(galleryBody),
+  eventGalleryController.adminCreate
+);
+
+router.patch(
+  '/admin/gallery/:galleryId',
+  authenticate,
+  authorize('ADMIN'),
+  parseGalleryImage,
+  validate(galleryBody.partial()),
+  eventGalleryController.adminUpdate
+);
+
+router.delete(
+  '/admin/gallery/:galleryId',
+  authenticate,
+  authorize('ADMIN'),
+  eventGalleryController.adminDelete
 );
 
 // Public: get event by slug (last, so 'admin' isn't captured as a slug)

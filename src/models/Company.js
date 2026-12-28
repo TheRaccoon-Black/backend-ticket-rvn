@@ -6,6 +6,7 @@ const publicFields = {
   tagline: true,
   about: true,
   logo: true,
+  heroImage: true,
   address: true,
   phone: true,
   email: true,

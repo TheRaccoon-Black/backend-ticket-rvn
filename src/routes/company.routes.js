@@ -12,7 +12,8 @@ const companyBody = z.object({
   name: z.string().min(1),
   tagline: z.string().optional().nullable(),
   about: z.string().optional().nullable(),
-  logo: z.string().min(1).optional().nullable(),
+  logo: z.string().min(0).optional().nullable(),
+  heroImage: z.string().min(0).optional().nullable(),
   address: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   email: z.string().email().optional().nullable(),
@@ -26,13 +27,20 @@ const companyBody = z.object({
   vision: z.string().optional().nullable(),
 });
 
-// Parse logo file upload into req.body.logo (URL)
-const parseLogo = (req, res, next) => {
+// Parse logo + heroImage file uploads into req.body.logo / req.body.heroImage (URL)
+const companyFiles = upload.fields([
+  { name: 'logo', maxCount: 1 },
+  { name: 'heroImage', maxCount: 1 },
+]);
+
+const parseCompanyFiles = (req, res, next) => {
   if (req.is('multipart/form-data')) {
-    upload.single('logo')(req, res, (err) => {
+    companyFiles(req, res, (err) => {
       if (err) return next(err);
-      const url = fileToUrl(req);
-      if (url) req.body.logo = url;
+      const logo = req.files?.logo?.[0];
+      const hero = req.files?.heroImage?.[0];
+      if (logo) req.body.logo = `/uploads/${logo.filename}`;
+      if (hero) req.body.heroImage = `/uploads/${hero.filename}`;
       next();
     });
   } else {
@@ -58,7 +66,7 @@ router.patch(
   '/admin',
   authenticate,
   authorize('ADMIN'),
-  parseLogo,
+  parseCompanyFiles,
   validate(companyBody.partial()),
   controller.adminUpdate
 );

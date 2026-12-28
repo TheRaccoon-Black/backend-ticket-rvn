@@ -7,6 +7,7 @@ const TestimonialService = require('./TestimonialService');
 const FaqService = require('./FaqService');
 const ContactService = require('./ContactService');
 const EventClassService = require('./EventClassService');
+const EventGalleryService = require('./EventGalleryService');
 const TicketService = require('./TicketService');
 const PaymentService = require('./PaymentService');
 
@@ -20,6 +21,7 @@ module.exports = {
   FaqService,
   ContactService,
   EventClassService,
+  EventGalleryService,
   TicketService,
   PaymentService,
 };

@@ -24,6 +24,15 @@ const publicFields = {
       soldCount: true,
     },
   },
+  gallery: {
+    select: {
+      id: true,
+      url: true,
+      caption: true,
+      sortOrder: true,
+    },
+    orderBy: { sortOrder: 'asc' },
+  },
   createdAt: true,
   updatedAt: true,
 };

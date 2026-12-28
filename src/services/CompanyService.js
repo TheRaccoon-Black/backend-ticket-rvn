@@ -11,7 +11,13 @@ class CompanyService {
   async update(data) {
     const existing = await Company.get();
     if (!existing) throw ApiError.notFound('Company profile not found');
-    return Company.update(data);
+
+    // Empty string = explicit clear → NULL (sent by admin UI when a file field is removed)
+    const cleaned = { ...data };
+    for (const key of ['logo', 'heroImage']) {
+      if (cleaned[key] === '') cleaned[key] = null;
+    }
+    return Company.update(cleaned);
   }
 }
 
